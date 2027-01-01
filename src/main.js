@@ -180,8 +180,10 @@ async function start() {
   // Build World + 3,800 Real Buildings
   const world = new SanaaWorld(scene, worldData);
 
-  const aya = worldData.anchors[1] || worldData.anchors[0];
-  const nasr = worldData.anchors[0];
+  const findAnchor = (name) => worldData.anchors.find((a) => a.name === name) || worldData.anchors[0];
+  const aya = findAnchor('جولة آية');
+  const nasr = findAnchor('جولة النصر');
+  const sawan = findAnchor('حي سعوان');
 
   const player = new Player(scene, world, aya.x - 16, aya.z + 18);
 
@@ -212,7 +214,9 @@ async function start() {
   }));
   const missions = [
     { title: 'توجه إلى جولة النصر', x: nasr.x - 16, z: nasr.z - 16 },
-    { title: 'توصيل إلى شارع النصر (الغرب)', x: worldData.anchors[2].x, z: worldData.anchors[2].z },
+    { title: 'توصيل إلى شارع النصر (الغرب)', x: findAnchor('شارع النصر - الغرب').x, z: findAnchor('شارع النصر - الغرب').z },
+    { title: 'توصيل إلى حي سعوان', x: sawan.x, z: sawan.z },
+    { title: 'جولة في حي شعوب', x: findAnchor('حي شعوب - الغوارس').x, z: findAnchor('حي شعوب - الغوارس').z },
     { title: 'العودة إلى جولة آية', x: aya.x - 16, z: aya.z + 18 },
     ...landmarkMissions,
     ...worldData.pois.slice(0, 8).map((p) => ({ title: `زيارة ${p.n}`, x: p.x, z: p.z })),
@@ -385,7 +389,7 @@ async function start() {
 
   document.querySelectorAll('[data-tp]').forEach((btn) => {
     btn.onclick = () => {
-      const a = worldData.anchors[Number(btn.dataset.tp)];
+      const a = worldData.anchors.find((x) => x.name === btn.dataset.tp) || worldData.anchors[Number(btn.dataset.tp)];
       if (!a) return;
       if (player.inVehicle) {
         player.inVehicle.setPosition(a.x - 16, a.z + 16);
