@@ -4,7 +4,7 @@ import {
   createTerrainTexture,
   createYemeniFacadeMaterials,
   createShopSignTexture,
-} from './textures.js';
+} from './textures.js?v=63';
 
 const ROAD_WIDTHS = {
   motorway: 15,
@@ -56,6 +56,7 @@ export class SanaaWorld {
     this.buildRealMicrosoftBuildings();
     this.buildStreetLifeAndProps();
     this.buildLandmarks();
+    this.buildGreatMosque(-this.halfW + 190, this.halfH - 210);
     this.buildRoundaboutMonuments();
   }
 
@@ -126,8 +127,8 @@ export class SanaaWorld {
 
   /** Real Sana'a skyline (free-licensed photograph) wrapped around the horizon. */
   buildSkylineBackdrop() {
-    const radius = Math.max(this.width, this.height) * 0.78;
-    const height = 340;
+    const radius = Math.max(this.width, this.height) * 0.80;
+    const height = 150;
     const geo = new THREE.CylinderGeometry(radius, radius, height, 72, 1, true);
     const tex = this.skylineTexture.clone();
     tex.wrapS = THREE.RepeatWrapping;
@@ -137,14 +138,13 @@ export class SanaaWorld {
     const mat = new THREE.MeshBasicMaterial({
       map: tex,
       side: THREE.BackSide,
-      transparent: true,
-      opacity: 0.98,
+      transparent: false,
       depthWrite: false,
-      fog: false,
-      toneMapped: false,
+      fog: true,
+      toneMapped: true,
     });
     const ring = new THREE.Mesh(geo, mat);
-    ring.position.y = height * 0.42;
+    ring.position.y = height * 0.34;
     ring.renderOrder = -1;
     this.scene.add(ring);
     this.skylineRing = ring;
@@ -256,16 +256,16 @@ export class SanaaWorld {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
       g.setIndex(idxArr);
       g.computeVertexNormals();
-      const m = new THREE.Mesh(
-        g,
-        new THREE.MeshStandardMaterial({
-          map,
-          roughness: 0.86,
-          metalness: 0.05,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-        })
-      );
+      const material = new THREE.MeshStandardMaterial({
+        map,
+        roughness: 0.86,
+        metalness: 0.05,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+      });
+      this.roadMaterials = this.roadMaterials || [];
+      this.roadMaterials.push(material);
+      const m = new THREE.Mesh(g, material);
       m.receiveShadow = true;
       this.scene.add(m);
     };
@@ -405,6 +405,259 @@ export class SanaaWorld {
     };
     make(light, kerbMat);
     make(dark, kerbMatDark);
+  }
+
+  /**
+   * الجامع الكبير بصنعاء (The Great Mosque of Sana'a, the Umayyad mosque):
+   * walled courtyard, hypostyle prayer hall on columns, arcades, domes, the white minaret,
+   * gypsum-banded basalt walls and qamariya fanlights.
+   */
+  buildGreatMosque(x, z) {
+    const basalt = new THREE.MeshStandardMaterial({ color: '#4b4038', roughness: 0.92 });
+    const gypsum = new THREE.MeshStandardMaterial({ color: '#efe7d6', roughness: 0.82 });
+    const plaster = new THREE.MeshStandardMaterial({ color: '#e3d8c2', roughness: 0.88 });
+    const domeMat = new THREE.MeshStandardMaterial({ color: '#cfe0d5', roughness: 0.42, metalness: 0.18 });
+    const gold = new THREE.MeshStandardMaterial({ color: '#c99a2e', roughness: 0.32, metalness: 0.72 });
+    const wood = new THREE.MeshStandardMaterial({ color: '#5b3d24', roughness: 0.86 });
+    const carpet = new THREE.MeshStandardMaterial({ color: '#7b1f22', roughness: 0.95 });
+
+    const y = this.getElevation(x, z);
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+
+    const W = 96, D = 78, wallH = 10;
+    // enclosure walls with gypsum bands
+    const wall = (w, d, px, pz) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, d), basalt);
+      m.position.set(px, wallH / 2, pz);
+      m.castShadow = true; m.receiveShadow = true;
+      g.add(m);
+      for (const by of [2.6, 5.6, 8.6]) {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.5, d + 0.12), gypsum);
+        band.position.set(px, by, pz);
+        g.add(band);
+      }
+      // crenellations along the top
+      const n = Math.max(3, Math.floor(w / 4));
+      for (let i = 0; i < n; i++) {
+        const c = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.5, 1.6), gypsum);
+        c.position.set(px - w / 2 + 2 + i * ((w - 4) / (n - 1)), wallH + 0.7, pz + (d / 2 - 0.8));
+        g.add(c);
+      }
+    };
+    wall(W, 1.6, 0, -D / 2);
+    wall(W, 1.6, 0, D / 2);
+    wall(1.6, D, -W / 2, 0);
+    wall(1.6, D, W / 2, 0);
+
+    // courtyard paving
+    const sahn = new THREE.Mesh(new THREE.BoxGeometry(W - 3, 0.3, D - 3), plaster);
+    sahn.position.y = 0.15;
+    sahn.receiveShadow = true;
+    g.add(sahn);
+
+    // prayer hall (south side, towards the qibla): columns + roof + domes
+    const hallDepth = 26;
+    const hallZ = -D / 2 + hallDepth / 2 + 1.5;
+    const hallFloor = new THREE.Mesh(new THREE.BoxGeometry(W - 8, 0.25, hallDepth), carpet);
+    hallFloor.position.set(0, 0.3, hallZ);
+    g.add(hallFloor);
+
+    const colGeo = new THREE.CylinderGeometry(0.55, 0.62, 7.2, 10);
+    const capGeo = new THREE.BoxGeometry(1.7, 0.5, 1.7);
+    for (let cx = -W / 2 + 7; cx <= W / 2 - 7; cx += 6) {
+      for (let cz = -D / 2 + 4; cz <= -D / 2 + hallDepth; cz += 7.5) {
+        const col = new THREE.Mesh(colGeo, gypsum);
+        col.position.set(cx, 3.9, cz);
+        col.castShadow = true;
+        g.add(col);
+        const cap = new THREE.Mesh(capGeo, gypsum);
+        cap.position.set(cx, 7.6, cz);
+        g.add(cap);
+      }
+    }
+
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(W - 7, 0.9, hallDepth + 1), wood);
+    roof.position.set(0, 8.3, hallZ);
+    roof.castShadow = true;
+    g.add(roof);
+    const parapet = new THREE.Mesh(new THREE.BoxGeometry(W - 6, 1.4, hallDepth + 2), plaster);
+    parapet.position.set(0, 9.1, hallZ);
+    g.add(parapet);
+
+    // three domes over the prayer hall
+    for (const [dx, r] of [[-22, 5.4], [0, 6.4], [22, 5.4]]) {
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 2.2, 20), plaster);
+      drum.position.set(dx, 10.4, hallZ);
+      g.add(drum);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+      dome.position.set(dx, 11.4, hallZ);
+      dome.castShadow = true;
+      g.add(dome);
+      const fin = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.8, 8), gold);
+      fin.position.set(dx, 11.4 + r + 0.8, hallZ);
+      g.add(fin);
+    }
+
+    // arcades around the courtyard (columns with arches)
+    const arcadeCol = new THREE.CylinderGeometry(0.42, 0.48, 6.2, 8);
+    const addArcade = (len, horizontal, fixed) => {
+      for (let t = -len / 2 + 3; t <= len / 2 - 3; t += 5.4) {
+        const px = horizontal ? t : fixed;
+        const pz = horizontal ? fixed : t;
+        const col = new THREE.Mesh(arcadeCol, gypsum);
+        col.position.set(px, 3.1, pz);
+        col.castShadow = true;
+        g.add(col);
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.3, 8, 14, Math.PI), gypsum);
+        arch.position.set(px + (horizontal ? 2.7 : 0), 6.2, pz + (horizontal ? 0 : 2.7));
+        arch.rotation.y = horizontal ? 0 : Math.PI / 2;
+        g.add(arch);
+      }
+      const beam = new THREE.Mesh(
+        new THREE.BoxGeometry(horizontal ? len : 1.6, 1.1, horizontal ? 1.6 : len), plaster);
+      beam.position.set(horizontal ? 0 : fixed, 7.0, horizontal ? fixed : 0);
+      g.add(beam);
+    };
+    addArcade(W - 12, true, -D / 2 + hallDepth + 3.2);
+    addArcade(D - 12, false, -W / 2 + 3.4);
+    addArcade(D - 12, false, W / 2 - 3.4);
+    addArcade(W - 12, true, D / 2 - 3.4);
+
+    // the white minaret (المنارة البيضاء) on the east side
+    const minaret = new THREE.Group();
+    minaret.position.set(W / 2 + 5, 0, -D / 2 + 16);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(6.4, 9, 6.4), basalt);
+    base.position.y = 4.5;
+    base.castShadow = true;
+    minaret.add(base);
+    const shaft1 = new THREE.Mesh(new THREE.BoxGeometry(4.6, 10, 4.6), gypsum);
+    shaft1.position.y = 14;
+    minaret.add(shaft1);
+    const balcony1 = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.7, 6.2), plaster);
+    balcony1.position.y = 19.2;
+    minaret.add(balcony1);
+    const shaft2 = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.2, 12, 12), gypsum);
+    shaft2.position.y = 25.6;
+    shaft2.castShadow = true;
+    minaret.add(shaft2);
+    const balcony2 = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.1, 0.6, 16), plaster);
+    balcony2.position.y = 31.8;
+    minaret.add(balcony2);
+    const shaft3 = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.5, 7, 12), gypsum);
+    shaft3.position.y = 35.6;
+    minaret.add(shaft3);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(1.9, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+    cap.position.y = 39;
+    minaret.add(cap);
+    const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.4, 8), gold);
+    finial.position.y = 41.4;
+    minaret.add(finial);
+    g.add(minaret);
+
+    // main gate with a pointed arch and wooden doors
+    const gate = new THREE.Group();
+    gate.position.set(0, 0, D / 2);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(12, 12, 2.4), gypsum);
+    frame.position.y = 6;
+    gate.add(frame);
+    const opening = new THREE.Mesh(new THREE.BoxGeometry(5.4, 8, 2.6), basalt);
+    opening.position.y = 4;
+    gate.add(opening);
+    const doors = new THREE.Mesh(new THREE.BoxGeometry(4.8, 7.4, 0.3), wood);
+    doors.position.set(0, 3.7, 1.4);
+    gate.add(doors);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.35, 8, 16, Math.PI), gypsum);
+    arch.position.set(0, 8, 1.4);
+    gate.add(arch);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.6, 2.6), gold);
+    band.position.y = 11.6;
+    gate.add(band);
+    g.add(gate);
+
+    // mihrab niche with a gold calligraphy band, and the wooden minbar beside it
+    const mihrab = new THREE.Group();
+    mihrab.position.set(0, 0, -D / 2 + 2.2);
+    const niche = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 5.6, 16, 1, true, 0, Math.PI), plaster);
+    niche.rotation.y = Math.PI / 2;
+    niche.rotation.x = Math.PI;
+    niche.position.y = 2.8;
+    mihrab.add(niche);
+    const nicheBack = new THREE.Mesh(new THREE.BoxGeometry(4.4, 5.6, 0.4), plaster);
+    nicheBack.position.y = 2.8;
+    mihrab.add(nicheBack);
+    const archBand = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.22, 8, 20, Math.PI), gold);
+    archBand.position.y = 5.4;
+    archBand.rotation.z = Math.PI;
+    mihrab.add(archBand);
+    for (const s2 of [-1, 1]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 5.6, 10), gypsum);
+      col.position.set(s2 * 2.4, 2.8, 0.1);
+      mihrab.add(col);
+    }
+    g.add(mihrab);
+
+    const minbar = new THREE.Group();
+    minbar.position.set(7.5, 0, -D / 2 + 3);
+    for (let step = 0; step < 7; step++) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.42, 0.9), wood);
+      st.position.set(0, 0.21 + step * 0.42, -step * 0.9);
+      st.castShadow = true;
+      minbar.add(st);
+    }
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.1, 1.6), wood);
+    seat.position.set(0, 3.4, -6.4);
+    minbar.add(seat);
+    g.add(minbar);
+
+    // hanging brass lamps over the prayer hall
+    const brass = new THREE.MeshStandardMaterial({ color: '#b8860b', roughness: 0.35, metalness: 0.7 });
+    for (let i = -3; i <= 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        const lz = -D / 2 + 6 + j * 8;
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 3.2, 4), brass);
+        cord.position.set(i * 6, 6.6, lz);
+        g.add(cord);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8),
+          new THREE.MeshStandardMaterial({ color: '#fde68a', emissive: '#f59e0b', emissiveIntensity: 1.6 }));
+        lamp.position.set(i * 6, 4.9, lz);
+        g.add(lamp);
+      }
+    }
+
+    // qamariya fanlight band along the outer walls
+    const qamariya = new THREE.MeshStandardMaterial({ color: '#7fb3c8', emissive: '#3b82f6', emissiveIntensity: 0.25, roughness: 0.4 });
+    for (let qx = -W / 2 + 6; qx <= W / 2 - 6; qx += 7) {
+      for (const [qz, rot] of [[D / 2 - 0.75, 0], [-D / 2 + 0.75, Math.PI]]) {
+        const win = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.25, 12, 1, false, 0, Math.PI), qamariya);
+        win.rotation.x = Math.PI / 2;
+        win.rotation.z = rot;
+        win.position.set(qx, 7.4, qz);
+        g.add(win);
+      }
+    }
+
+    // courtyard fountain (Qubbat al-Saqqaya) and lamps
+    const fountain = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 0.8, 18), plaster);
+    fountain.position.set(0, 0.5, 6);
+    g.add(fountain);
+    const fountainDome = new THREE.Mesh(new THREE.SphereGeometry(3.4, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+    fountainDome.position.set(0, 4.6, 6);
+    g.add(fountainDome);
+    for (const [lx, lz] of [[-6, 4], [6, 4], [-6, 14], [6, 14]]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 5.4, 8), basalt);
+      pole.position.set(lx, 2.7, lz);
+      g.add(pole);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 1.1),
+        new THREE.MeshStandardMaterial({ color: '#fde68a', emissive: '#f59e0b', emissiveIntensity: 1.4 }));
+      lamp.position.set(lx, 5.6, lz);
+      g.add(lamp);
+    }
+
+    this.scene.add(g);
+    this._addCollider(x, z - D / 4, W / 2, D / 4);
+    this.landmarks.push({ name: 'الجامع الكبير (الأموي)', kind: 'great-mosque', x, z });
+    console.log('[world] Great Mosque built at', Math.round(x), Math.round(z));
   }
 
   /** Real Sana'a landmarks: mosques with domes and minarets, fuel stations, hospitals, market halls. */
@@ -602,10 +855,10 @@ export class SanaaWorld {
       if (!poi.n || tooClose(poi.x, poi.z)) continue;
       const road = this.nearestRoad(poi.x, poi.z);
       if (road.dist > 26) continue;   // keep landmarks on the street network, never inside blocks
-      if (isMosque(poi) && mosques < 14) { buildMosque(poi.x, poi.z, poi.n); mosques++; }
-      else if (isFuel(poi) && fuels < 8) { buildFuelStation(poi.x, poi.z, poi.n); fuels++; }
-      else if (isHospital(poi) && hospitals < 8) { buildHospital(poi.x, poi.z, poi.n); hospitals++; }
-      else if (isMarket(poi) && markets < 10) { buildMarketHall(poi.x, poi.z, poi.n); markets++; }
+      if (isMosque(poi) && mosques < 6) { buildMosque(poi.x, poi.z, poi.n); mosques++; }
+      else if (isFuel(poi) && fuels < 3) { buildFuelStation(poi.x, poi.z, poi.n); fuels++; }
+      else if (isHospital(poi) && hospitals < 4) { buildHospital(poi.x, poi.z, poi.n); hospitals++; }
+      else if (isMarket(poi) && markets < 6) { buildMarketHall(poi.x, poi.z, poi.n); markets++; }
     }
     console.log(`[world] landmarks: ${mosques} mosques, ${fuels} fuel, ${hospitals} hospitals, ${markets} markets`);
   }
@@ -923,6 +1176,17 @@ export class SanaaWorld {
 
       this.scene.add(group);
       this._addCollider(anchor.x, anchor.z, 11.6, 11.6);
+    }
+  }
+
+  /** Wet tarmac after rain: darker, glossier, catching the sky. */
+  setWetness(w) {
+    if (!this.roadMaterials) return;
+    for (const m of this.roadMaterials) {
+      m.roughness = 0.86 - 0.5 * w;
+      m.metalness = 0.05 + 0.35 * w;
+      m.color.setRGB(1 - 0.22 * w, 1 - 0.22 * w, 1 - 0.2 * w);
+      m.needsUpdate = false;
     }
   }
 

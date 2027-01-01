@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { SanaaWorld } from './world.js';
-import { Player } from './player.js';
-import { Vehicle } from './vehicle.js';
-import { TrafficSystem } from './traffic.js';
-import { PedestrianSystem } from './characters.js';
-import { Minimap } from './minimap.js';
-import { GameAudio } from './audio.js';
-import { AssetLoader } from './assets.js';
+import { SanaaWorld } from './world.js?v=63';
+import { Player } from './player.js?v=63';
+import { Vehicle } from './vehicle.js?v=63';
+import { TrafficSystem } from './traffic.js?v=63';
+import { PedestrianSystem } from './characters.js?v=63';
+import { Minimap } from './minimap.js?v=63';
+import { GameAudio } from './audio.js?v=63';
+import { AssetLoader } from './assets.js?v=63';
 
 const TIME_PRESETS = {
   morning: {
@@ -145,11 +145,12 @@ async function start() {
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     glRenderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
   } catch { glRenderer = ''; }
+  const liteParam = /(?:\?|&)lite=1/.test(location.search);
   const softwareGL = /swiftshader|llvmpipe|software|softpipe/i.test(glRenderer);
-  const lowQuality = softwareGL;
-  renderer.setPixelRatio(softwareGL ? 1 : Math.min(window.devicePixelRatio, isMobile ? 1.6 : 2));
+  const lowQuality = softwareGL || liteParam || (navigator.hardwareConcurrency || 8) <= 3;
+  renderer.setPixelRatio(lowQuality ? 1 : Math.min(window.devicePixelRatio, isMobile ? 1.6 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = !softwareGL;
+  renderer.shadowMap.enabled = !lowQuality;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.02;
@@ -221,7 +222,8 @@ async function start() {
   vehicles.forEach((v) => v.tryLoadCustomModel(assetLoader));
 
   const traffic = new TrafficSystem(scene, world, assetLoader, 30);
-  const pedestrians = new PedestrianSystem(scene, world, 56);
+  const pedestrians = new PedestrianSystem(scene, world, lowQuality ? 8 : 18);
+  const weather = new Weather(scene, world);
   const minimap = new Minimap(document.getElementById('minimap'), worldData);
   const audio = new GameAudio();
 
@@ -239,6 +241,10 @@ async function start() {
     ...landmarkMissions,
     ...worldData.pois.slice(0, 8).map((p) => ({ title: `زيارة ${p.n}`, x: p.x, z: p.z })),
   ];
+  const greatMosque = (world.landmarks || []).find((l) => l.kind === 'great-mosque');
+  if (greatMosque) {
+    missions.unshift({ title: 'زيارة الجامع الكبير (الأموي)', x: greatMosque.x, z: greatMosque.z + 34 });
+  }
   let missionIdx = 0;
 
   const beacon = new THREE.Mesh(
@@ -256,6 +262,12 @@ async function start() {
   }
   setMission(0);
 
+  let baseFogDensity = 0.00045;
+  let baseFogColor = new THREE.Color('#c9dff0');
+  let baseSunIntensity = 2.4;
+  let baseAmbIntensity = 0.9;
+  let baseSkyTop = new THREE.Color('#2a75c7');
+  let baseSkyHorizon = new THREE.Color('#b8d8f5');
   let timeIdx = 0;
   function applyTime(key) {
     const p = TIME_PRESETS[key];
@@ -274,6 +286,12 @@ async function start() {
       sky.skyMesh.visible = true;
     }
     scene.fog = new THREE.FogExp2(p.fog, p.night ? 0.0014 : 0.00045);
+    baseFogDensity = p.night ? 0.0014 : 0.00045;
+    baseFogColor = new THREE.Color(p.fog);
+    baseSunIntensity = p.sunIntensity;
+    baseAmbIntensity = p.ambIntensity;
+    baseSkyTop = new THREE.Color(p.top);
+    baseSkyHorizon = new THREE.Color(p.horizon);
     sunLight.color.set(p.sunColor);
     sunLight.intensity = p.sunIntensity;
     hemiLight.intensity = p.ambIntensity;
@@ -319,6 +337,12 @@ async function start() {
     if (k === 'KeyT') cycleTime();
     if (k === 'KeyH') audio.playHorn();
     if (k === 'KeyM') toggleAudio();
+    if (k === 'KeyR') {
+      const order = ['clear', 'hazy', 'dusty', 'overcast', 'rain', 'storm'];
+      const next = order[(order.indexOf(weather.state) + 1) % order.length];
+      weather.setState(next);
+      showToast(`الطقس: ${wxLabel(next)}`);
+    }
     if (k === 'KeyP' || k === 'Escape') toggleMenu();
   });
 
@@ -380,6 +404,10 @@ async function start() {
     showToast(cameraMode === 0 ? 'كاميرا منظور ثالث' : 'كاميرا القيادة الداخلية');
   }
 
+  function wxLabel(name) {
+    return { clear: 'صحو', hazy: 'غبار خفيف', dusty: 'عاصفة غبار', overcast: 'غائم', rain: 'مطر', storm: 'عاصفة مطرية' }[name] || name;
+  }
+
   function cycleTime() {
     timeIdx = (timeIdx + 1) % TIME_ORDER.length;
     applyTime(TIME_ORDER[timeIdx]);
@@ -420,6 +448,16 @@ async function start() {
       showToast(`تم الانتقال إلى ${a.name}`);
     };
   });
+
+  const gmBtn = document.getElementById('btn-greatmosque');
+  if (gmBtn) gmBtn.onclick = () => {
+    if (!greatMosque) return;
+    const tx = greatMosque.x, tz = greatMosque.z + 60;
+    if (player.inVehicle) { player.inVehicle.setPosition(tx, tz); player.inVehicle.speed = 0; }
+    else player.setPosition(tx, tz);
+    toggleMenu();
+    showToast('الجامع الكبير (الأموي)');
+  };
 
   document.querySelectorAll('[data-time]').forEach((btn) => {
     btn.onclick = () => {
@@ -492,6 +530,10 @@ async function start() {
   // adaptive quality: if the device cannot keep up, shed the expensive effects once
   let perfFrames = 0, perfTime = 0, degraded = false;
   const clock = new THREE.Clock();
+  let firstFrameAt = 0;
+  const weatherLabel = document.getElementById('weather-label');
+  const weatherIcon = document.getElementById('weather-icon');
+  let lastWeatherHud = 0;
   const promptEl = document.getElementById('action-prompt');
   const actionText = document.getElementById('action-text');
   const speedVal = document.getElementById('speed-val');
@@ -500,6 +542,7 @@ async function start() {
 
   function animate() {
     requestAnimationFrame(animate);
+    if (window.__sanaaPaused) { clock.getDelta(); return; }
     const dt = Math.min(0.05, clock.getDelta());
 
     player.update(dt, input, cameraYaw);
@@ -562,6 +605,23 @@ async function start() {
       }
     }
 
+    // ---- live weather ----
+    const wx = weather.update(dt, activePos, {});
+    if (scene.fog) {
+      scene.fog.density = baseFogDensity * wx.fogScale;
+      scene.fog.color.copy(baseFogColor).lerp(wx.tint, 0.55);
+    }
+    sunLight.intensity = baseSunIntensity * wx.sunScale + wx.flash * 2.2;
+    hemiLight.intensity = baseAmbIntensity * wx.ambientScale + wx.flash * 0.8;
+    sky.skyMat.uniforms.uTopColor.value.copy(baseSkyTop).lerp(wx.tint, wx.cloud * 0.8);
+    sky.skyMat.uniforms.uHorizonColor.value.copy(baseSkyHorizon).lerp(wx.tint, wx.cloud * 0.75);
+    sky.skyMat.uniforms.uHaze.value = 0.5 + wx.cloud * 0.3;
+    if (weatherLabel && performance.now() - lastWeatherHud > 900) {
+      weatherLabel.textContent = wx.label;
+      weatherIcon.textContent = wx.icon;
+      lastWeatherHud = performance.now();
+    }
+
     const offset = sunLight.userData.offset || new THREE.Vector3(260, 310, 140);
     const sunOffset = offset.clone().setLength(180);
     sunLight.position.copy(activePos).add(sunOffset);
@@ -592,7 +652,22 @@ async function start() {
     areaLabel.textContent = label;
 
     minimap.render(activePos, activeYaw, vehicles, m);
+    const frameStart = performance.now();
     renderer.render(scene, camera);
+    if (!firstFrameAt) {
+      firstFrameAt = performance.now();
+      const cost = firstFrameAt - frameStart;
+      if (cost > 900) {
+        // the device cannot draw this scene in real time: shed everything expensive once
+        renderer.shadowMap.enabled = false;
+        renderer.setPixelRatio(0.8);
+        scene.traverse((o) => {
+          if (o.isInstancedMesh && o.count > 400) o.count = Math.floor(o.count * 0.45);
+        });
+        pedestrians.npcs.forEach((n, i) => { if (i % 2) n.rig.root.visible = false; });
+        console.log('[perf] lite mode after slow first frame', Math.round(cost), 'ms');
+      }
+    }
 
     if (!degraded && !softwareGL) {
       perfFrames++;
@@ -610,6 +685,7 @@ async function start() {
     }
   }
 
+  window.__sanaa = { player, world, scene, camera, renderer, pedestrians, vehicles };
   animate();
 }
 

@@ -3,11 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>صنعاء عالم مفتوح — جولة آية إلى جولة النصر</title>
+  <title>صنعاء سيتي — Sanaa City | عالم مفتوح في صنعاء الحقيقية</title>
+  <link rel="icon" type="image/png" href="assets/brand/icon.png" />
+  <link rel="apple-touch-icon" href="assets/brand/icon.png" />
+  <meta name="description" content="صنعاء سيتي — لعبة قيادة ثلاثية الأبعاد في شوارع صنعاء الحقيقية، تعمل في المتصفح." />
+  <meta property="og:image" content="assets/brand/cover.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="./style.css?v=50" />
   <script type="importmap">
     {
       "imports": {
@@ -23,7 +27,7 @@
   <!-- Loading Overlay -->
   <div id="loading-screen">
     <div class="loader-card">
-      <h1>صنعاء — عالم مفتوح</h1>
+      <h1>صنعاء سيتي</h1>
       <p id="loading-status">جاري تحميل خريطة جولة آية وجولة النصر...</p>
       <div class="progress-bar"><div id="loading-fill"></div></div>
       <span class="loader-meta">OpenStreetMap · Copernicus/SRTM DEM · WebGL 2</span>
@@ -39,6 +43,7 @@
         <div class="minimap-north">ش</div>
       </div>
       <div class="area-pill" id="area-label">جولة آية</div>
+      <div class="weather-chip"><span id="weather-icon">☀️</span><span id="weather-label">صحو</span></div>
       <div class="speed-card hidden" id="speed-card">
         <span class="speed-val" id="speed-val">0</span>
         <span class="speed-unit">كم/س</span>
@@ -79,6 +84,7 @@
       <span><kbd>C</kbd> الكاميرا</span>
       <span><kbd>T</kbd> الوقت</span>
       <span><kbd>H</kbd> بوري</span>
+      <span><kbd>R</kbd> الطقس</span>
     </div>
 
     <!-- Touch Controls (Mobile only) -->
@@ -97,7 +103,7 @@
   <!-- Pause / Fast Travel Modal -->
   <div id="menu-modal" class="modal hidden">
     <div class="modal-card">
-      <h2>صنعاء — عالم مفتوح</h2>
+      <h2>صنعاء سيتي — Sanaa City</h2>
       <p class="modal-sub">المساحة الحقيقية: 3.0 كم × 2.9 كم · 12,000 مبنى حقيقي · 1,168 طريق · جولة آية إلى حي سعوان</p>
       <div class="menu-section">
         <label>انتقال سريع</label>
@@ -107,6 +113,7 @@
           <button class="menu-btn" data-tp="حي سعوان">حي سعوان</button>
           <button class="menu-btn" data-tp="حي شعوب - الغوارس">حي شعوب</button>
           <button class="menu-btn" data-tp="شارع النصر - الغرب">شارع النصر (الغرب)</button>
+          <button class="menu-btn" id="btn-greatmosque">الجامع الكبير (الأموي)</button>
         </div>
       </div>
       <div class="menu-section">
@@ -139,6 +146,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js"></script>
+  <script type="module" src="./src/main.js?v=63"></script>
 </body>
 </html>
