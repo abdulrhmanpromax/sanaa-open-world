@@ -11,10 +11,13 @@
 ![Three.js](https://img.shields.io/badge/THREE.JS-0.170-111318?style=for-the-badge&logo=threedotjs&logoColor=D4A017)
 ![WebGL 2](https://img.shields.io/badge/WEBGL-2-0C1B3D?style=for-the-badge&logo=webgl&logoColor=D4A017)
 ![No backend](https://img.shields.io/badge/BACKEND-NONE-111318?style=for-the-badge&logo=icloud&logoColor=D4A017)
+[![Play in browser](https://img.shields.io/badge/PLAY%20IN%20BROWSER-abdulrhmanpromax.github.io-D4A017?style=for-the-badge&logo=googlechrome&logoColor=0C1B3D)](https://abdulrhmanpromax.github.io/sanaa-open-world/)
 
 [**Run it locally**](#run-it-locally) · [**Controls**](#controls) · [**Data & credits**](#data--credits) · [**العربية**](#العربية)
 
 </div>
+
+<img src="docs/preview.jpg" width="100%" alt="Sanaa Open World in game — Aya roundabout, Yemeni traffic and the delivery mission HUD">
 
 ---
 
@@ -67,6 +70,8 @@ python3 -m http.server 8080
 Then open **http://localhost:8080**.
 
 ## Deploy
+
+**Play it now: https://abdulrhmanpromax.github.io/sanaa-open-world/** — the live build is served from the portfolio site.
 
 The folder is fully static — drop it on **GitHub Pages**, **Cloudflare Pages**, **Vercel** or **Netlify** and it runs as-is. There is no server side and nothing to compile.
 
