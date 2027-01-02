@@ -11,3 +11,15 @@ in-game menu and below.
 
 The 3D buildings themselves are generated from Microsoft Global ML Building Footprints and
 OpenStreetMap road data; no personal information of any person appears in the game.
+
+## Reference photos collected for the next pass (in `assets/photos/ref/`)
+
+Free-licensed Wikimedia Commons photos kept for the upcoming detail pass. They are NOT
+bundled into the published build yet; add each one to the credits table above when it ships.
+
+| File | Commons page | Author | License |
+|---|---|---|---|
+| ref/souk_al_milh.jpg | File:Souk Al Milh, Sana, Yemen (4324865585).jpg | yeowatzup | CC BY 2.0 |
+| ref/old_sanaa_skyline.jpg | File:Old sanaa.jpg | Antti Salonen | CC BY-SA 3.0 |
+| ref/bab_al_yaman_bazaar.jpg | File:Bab al-Yaman - Yemen - Sanaa.jpg | Okansoyluturk | CC BY-SA 4.0 |
+| ref/bab_al_yaman_street_1999.jpg | File:Walking-towards-bab-alyemen-sanaa-november-1999.jpg | mtsrs | CC BY 2.0 |
